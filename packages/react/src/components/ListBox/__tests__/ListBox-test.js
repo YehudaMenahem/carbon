@@ -1,11 +1,11 @@
 /**
- * Copyright IBM Corp. 2016, 2023
+ * Copyright IBM Corp. 2016, 2026
  *
  * This source code is licensed under the Apache-2.0 license found in the
  * LICENSE file in the root directory of this source tree.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import ListBox from '../';
 
@@ -61,5 +61,45 @@ describe('ListBox', () => {
     const ref = jest.fn();
     const { container } = render(<ListBox ref={ref} />);
     expect(ref).toHaveBeenCalledWith(container.firstChild);
+  });
+
+  it('should stop Escape from propagating when the menu is open', () => {
+    const onKeyDown = jest.fn();
+    const { container } = render(
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+      <div onKeyDown={onKeyDown}>
+        <ListBox isOpen>
+          <button type="button">trigger</button>
+        </ListBox>
+      </div>
+    );
+
+    fireEvent.keyDown(container.querySelector('.cds--list-box'), {
+      key: 'Escape',
+      code: 'Escape',
+      keyCode: 27,
+    });
+
+    expect(onKeyDown).not.toHaveBeenCalled();
+  });
+
+  it('should allow Escape to propagate when the menu is closed', () => {
+    const onKeyDown = jest.fn();
+    const { container } = render(
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+      <div onKeyDown={onKeyDown}>
+        <ListBox>
+          <button type="button">trigger</button>
+        </ListBox>
+      </div>
+    );
+
+    fireEvent.keyDown(container.querySelector('.cds--list-box'), {
+      key: 'Escape',
+      code: 'Escape',
+      keyCode: 27,
+    });
+
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
 });

@@ -16,6 +16,7 @@ import {
 import userEvent from '@testing-library/user-event';
 import Modal from './Modal';
 import TextInput from '../TextInput';
+import ComboBox from '../ComboBox';
 import { AILabel, AILabelContent } from '../AILabel';
 import { FeatureFlags } from '../FeatureFlags';
 import { ModalPresence, withModalPresence } from './ModalPresence';
@@ -1460,6 +1461,70 @@ describe.each([
     expect(onRequestClose).not.toHaveBeenCalled();
 
     fireEvent.keyDown(document, {
+      key: 'Escape',
+      code: 'Escape',
+      keyCode: 27,
+    });
+    expect(onRequestClose).toHaveBeenCalled();
+  });
+
+  it('should handle ESC key with ComboBox - first ESC closes menu, second closes modal', async () => {
+    const onRequestClose = jest.fn();
+
+    render(
+      <Component
+        open
+        modalHeading="Modal with ComboBox"
+        primaryButtonText="Primary button"
+        secondaryButtonText="Secondary button"
+        onRequestClose={onRequestClose}>
+        <ComboBox
+          id="modal-combobox"
+          items={['Option 1', 'Option 2', 'Option 3']}
+          placeholder="Filter..."
+          titleText="Choose an option"
+        />
+      </Component>
+    );
+
+    const comboBox = screen.getByRole('combobox');
+    await userEvent.click(comboBox);
+    expect(comboBox).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    expect(comboBox).toHaveAttribute('aria-expanded', 'false');
+    expect(onRequestClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('presentation', { hidden: true })).toHaveClass(
+      'is-visible'
+    );
+
+    await userEvent.keyboard('{Escape}');
+    expect(onRequestClose).toHaveBeenCalled();
+  });
+
+  it('should close when Escape is pressed while ComboBox is focused and closed', async () => {
+    const onRequestClose = jest.fn();
+
+    render(
+      <Component
+        open
+        modalHeading="Modal with ComboBox"
+        primaryButtonText="Primary button"
+        secondaryButtonText="Secondary button"
+        onRequestClose={onRequestClose}>
+        <ComboBox
+          id="modal-combobox-closed"
+          items={['Option 1', 'Option 2', 'Option 3']}
+          placeholder="Filter..."
+          titleText="Choose an option"
+        />
+      </Component>
+    );
+
+    const comboBox = screen.getByRole('combobox');
+    expect(comboBox).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(comboBox, {
       key: 'Escape',
       code: 'Escape',
       keyCode: 27,

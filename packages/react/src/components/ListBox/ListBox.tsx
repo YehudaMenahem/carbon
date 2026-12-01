@@ -23,12 +23,7 @@ import {
 } from './ListBoxPropTypes';
 import { usePrefix } from '../../internal/usePrefix';
 import { FormContext } from '../FluidForm';
-
-const handleOnKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-  if (event.keyCode === 27) {
-    event.stopPropagation();
-  }
-};
+import { keys, match } from '../../internal/keyboard';
 
 const handleClick = (event: MouseEvent<HTMLDivElement>) => {
   event.preventDefault();
@@ -124,6 +119,14 @@ const ListBox = forwardRef<HTMLDivElement, ListBoxProps>((props, ref) => {
   const prefix = usePrefix();
   const { isFluid } = useContext(FormContext);
   const showWarning = !invalid && warn;
+
+  // Only stop Escape while the menu is open so parent containers (for
+  // example Modal) can still close on Escape when the ListBox is closed.
+  const handleOnKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isOpen && match(event, keys.Escape)) {
+      event.stopPropagation();
+    }
+  };
 
   const className = cx({
     ...(containerClassName && { [containerClassName]: true }),
