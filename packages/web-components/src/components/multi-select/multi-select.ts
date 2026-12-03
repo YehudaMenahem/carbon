@@ -473,6 +473,8 @@ class CDSMultiSelect extends CDSDropdown {
       label,
       value,
       autocomplete,
+      disabled,
+      readOnly,
       _selectedItemContent: selectedItemContent,
     } = this;
 
@@ -491,6 +493,7 @@ class CDSMultiSelect extends CDSDropdown {
           <input
             id="trigger-label"
             class="${inputClasses}"
+            ?disabled=${disabled}
             placeholder="${label}"
             role="combobox"
             aria-controls="menu-body"
@@ -500,6 +503,7 @@ class CDSMultiSelect extends CDSDropdown {
             )}"
             aria-autocomplete="list"
             autocomplete="${autocomplete}"
+            ?readonly=${readOnly && !disabled}
             @input="${this._handleInput}" />
         `;
   }

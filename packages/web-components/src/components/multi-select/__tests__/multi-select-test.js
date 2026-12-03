@@ -365,6 +365,68 @@ describe('cds-multi-select', function () {
   });
 
   describe('Filterable MultiSelect', () => {
+    it('should mark the filter input as readonly when read-only', async () => {
+      const el = await fixture(html`
+        <cds-multi-select label="test-label" filterable read-only>
+          <cds-multi-select-item value="apple">Apple</cds-multi-select-item>
+          <cds-multi-select-item value="banana">Banana</cds-multi-select-item>
+        </cds-multi-select>
+      `);
+      await el.updateComplete;
+
+      const filterInput = el.shadowRoot.querySelector('input');
+      expect(filterInput).to.exist;
+      expect(filterInput.readOnly).to.be.true;
+      expect(filterInput.hasAttribute('readonly')).to.be.true;
+      expect(filterInput.disabled).to.be.false;
+
+      filterInput.click();
+      await el.updateComplete;
+      expect(el.open).to.be.false;
+
+      const clearButton = el.shadowRoot.querySelector('#clear-button');
+      expect(clearButton).to.not.exist;
+    });
+
+    it('should mark the filter input as disabled when disabled', async () => {
+      const el = await fixture(html`
+        <cds-multi-select label="test-label" filterable disabled>
+          <cds-multi-select-item value="apple">Apple</cds-multi-select-item>
+          <cds-multi-select-item value="banana">Banana</cds-multi-select-item>
+        </cds-multi-select>
+      `);
+      await el.updateComplete;
+
+      const filterInput = el.shadowRoot.querySelector('input');
+      expect(filterInput).to.exist;
+      expect(filterInput.disabled).to.be.true;
+      expect(filterInput.hasAttribute('disabled')).to.be.true;
+      expect(filterInput.readOnly).to.be.false;
+      expect(filterInput.hasAttribute('readonly')).to.be.false;
+
+      filterInput.click();
+      await el.updateComplete;
+      expect(el.open).to.be.false;
+
+      const clearButton = el.shadowRoot.querySelector('#clear-button');
+      expect(clearButton).to.not.exist;
+    });
+
+    it('should prioritize disabled over readOnly on the filter input', async () => {
+      const el = await fixture(html`
+        <cds-multi-select label="test-label" filterable disabled read-only>
+          <cds-multi-select-item value="apple">Apple</cds-multi-select-item>
+        </cds-multi-select>
+      `);
+      await el.updateComplete;
+
+      const filterInput = el.shadowRoot.querySelector('input');
+      expect(filterInput.hasAttribute('disabled')).to.be.true;
+      expect(filterInput.hasAttribute('readonly')).to.be.false;
+      expect(filterInput.disabled).to.be.true;
+      expect(filterInput.readOnly).to.be.false;
+    });
+
     it('should filter items when filterable is enabled', async () => {
       const el = await fixture(html`
         <cds-multi-select label="test-label" filterable>
