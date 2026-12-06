@@ -125,10 +125,19 @@
       max-inline-size: var(--tearsheet-max-inline-size, 1312px);
     }
 
+    // Below `md` (including ~320 CSS px / 400% zoom for WCAG 1.4.10 Reflow),
+    // fill the viewport but keep a hard max so tall content cannot grow the
+    // dialog past the screen. `max-block-size: none` previously removed that
+    // ceiling; combined with `overflow: hidden` on the page while a modal is
+    // open, content became unreachable. Size rows to content and scroll the
+    // dialog so header, body, and stacked footer actions stay reachable.
     &:not(.#{$block-class}--stack-activated.is-visible) {
       .#{$block-class}__container {
         @include breakpoint-down(md) {
-          max-block-size: none;
+          align-content: start;
+          grid-template-rows: max-content max-content;
+          max-block-size: 100%;
+          overflow-y: auto;
         }
       }
     }
@@ -749,6 +758,9 @@
       var(--tearsheet-influencer-width, calc($spacing-10 * 4))
       1fr;
     grid-template-rows: 1fr auto;
+    // Allow this 1fr modal grid item to shrink below its content size so the
+    // tearsheet stays within the viewport (needed at short viewports / 400% zoom).
+    min-block-size: 0;
     padding-block: 0;
     padding-inline-end: 0;
 
@@ -758,11 +770,25 @@
         'footer';
       grid-template-columns: 1fr;
     }
+
+    // At narrow viewports the fluid footer buttons stack and can exceed the
+    // remaining height. Size rows to content; the container scrolls so main
+    // content and actions stay reachable (WCAG 1.4.10).
+    @include breakpoint-down(md) {
+      overflow: visible;
+      // `auto` rows collapse to 0px inside a definite-height scrollport;
+      // `max-content` keeps body + footer stacked and scrollable.
+      grid-template-rows: max-content max-content;
+      // Override the desktop `min-block-size: 0` so this area grows with
+      // content instead of collapsing inside the scrollable container.
+      min-block-size: min-content;
+    }
   }
 
   .#{$block-class}__influencer {
     border-inline-end: 1px solid $border-subtle-01;
     grid-area: influencer;
+    min-block-size: 0;
   }
 
   .#{$block-class}__body {
@@ -774,9 +800,14 @@
         --tearsheet-summary-content-width,
         calc($spacing-10 * 4)
       );
+    min-block-size: 0;
 
     @include breakpoint-down(md) {
+      // Avoid clipping body content when rows are content-sized and the
+      // dialog container is the scrollport.
+      overflow: visible;
       grid-template-columns: 1fr 0;
+      min-block-size: min-content;
     }
 
     > *:only-child {
@@ -834,6 +865,10 @@
   .#{$block-class}__main-content {
     position: relative;
     background-color: $background;
+
+    @include breakpoint-down(md) {
+      overflow: visible;
+    }
   }
 
   .#{$block-class}__side-panel {
