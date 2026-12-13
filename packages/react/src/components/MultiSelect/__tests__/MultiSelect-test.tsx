@@ -15,7 +15,11 @@ import {
   within,
   waitFor,
 } from '@testing-library/react';
-import { generateGenericItem, generateItems } from '../../ListBox/test-helpers';
+import {
+  createShadowRootRenderTarget,
+  generateGenericItem,
+  generateItems,
+} from '../../ListBox/test-helpers';
 import { isElementVisible } from '@carbon/test-utils/dom';
 
 import { AILabel } from '../../AILabel';
@@ -1827,5 +1831,33 @@ describe('MultiSelect', () => {
     expect(button).toHaveAttribute('disabled', '');
     expect(button.disabled).toBe(true);
     expect(button).not.toHaveAttribute('aria-readonly');
+  });
+
+  it('should select an item when rendered inside a shadow root', async () => {
+    const { shadowContainer, cleanup } = createShadowRootRenderTarget();
+    const onChange = jest.fn();
+    const items = generateItems(3, generateGenericItem);
+
+    const view = render(
+      <MultiSelect
+        id="shadow-multiselect"
+        items={items}
+        label="Choose options"
+        titleText="Shadow multiselect"
+        onChange={onChange}
+      />,
+      { container: shadowContainer }
+    );
+
+    await waitForPosition();
+    const scoped = within(view.container as HTMLElement);
+    await userEvent.click(scoped.getByRole('combobox'));
+    await userEvent.click(scoped.getByText(items[1].label));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      selectedItems: [items[1]],
+    });
+    cleanup();
   });
 });

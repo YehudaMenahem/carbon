@@ -7,13 +7,14 @@
 
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React, { StrictMode, useState, type ComponentProps } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useCombobox } from 'downshift';
 import userEvent from '@testing-library/user-event';
 import { FilterableMultiSelect } from '../';
 import {
   assertMenuOpen,
   assertMenuClosed,
+  createShadowRootRenderTarget,
   findMenuIconNode,
   generateItems,
   generateGenericItem,
@@ -1777,5 +1778,33 @@ describe('FilterableMultiSelect', () => {
     expect(input).toHaveAttribute('disabled', '');
     expect(input.disabled).toBe(true);
     expect(input.readOnly).toBe(false);
+  });
+
+  it('should select an item when rendered inside a shadow root', async () => {
+    const { shadowContainer, cleanup } = createShadowRootRenderTarget();
+    const onChange = jest.fn();
+    const items = generateItems(3, generateGenericItem);
+
+    const view = render(
+      <FilterableMultiSelect
+        id="shadow-filterable-multiselect"
+        items={items}
+        placeholder="Choose options"
+        titleText="Shadow filterable multiselect"
+        onChange={onChange}
+      />,
+      { container: shadowContainer }
+    );
+
+    await waitForPosition();
+    const scoped = within(view.container as HTMLElement);
+    await userEvent.click(scoped.getByRole('combobox'));
+    await userEvent.click(scoped.getAllByRole('option')[1]);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({
+      selectedItems: [items[1]],
+    });
+    cleanup();
   });
 });

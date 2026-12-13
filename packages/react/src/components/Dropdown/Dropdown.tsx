@@ -47,6 +47,7 @@ import ListBox, {
 import { mergeRefs } from '../../tools/mergeRefs';
 import { deprecate } from '../../prop-types/deprecate';
 import { usePrefix } from '../../internal/usePrefix';
+import { getDownshiftEnvironment } from '../../internal/getDownshiftEnvironment';
 import { FormContext } from '../FluidForm';
 import type { TranslateWithId } from '../../types/common';
 import { useNormalizedInputProps } from '../../internal/useNormalizedInputProps';
@@ -425,6 +426,7 @@ const Dropdown = React.forwardRef(
         stateReducer,
         isItemDisabled,
         onHighlightedIndexChange,
+        environment: getDownshiftEnvironment(),
         ...downshiftProps,
       }),
       [

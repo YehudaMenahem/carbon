@@ -54,6 +54,7 @@ import { deprecate } from '../../prop-types/deprecate';
 import { useId } from '../../internal/useId';
 import { defaultCompareItems, defaultSortItems } from './tools/sorting';
 import { usePrefix } from '../../internal/usePrefix';
+import { getDownshiftEnvironment } from '../../internal/getDownshiftEnvironment';
 import { FormContext } from '../FluidForm';
 import { useSelection } from '../../internal/Selection';
 import {
@@ -645,19 +646,25 @@ export const FilterableMultiSelect = forwardRef(function FilterableMultiSelect<
 
   useEffect(() => {
     const handleClickOutside = (event: Event) => {
-      const target = event.target;
-
-      if (!(target instanceof Node)) return;
-
       const wrapper = wrapperRef.current;
+      if (!wrapper) {
+        return;
+      }
 
-      // If click is outside our component and menu is open or input is focused
-      if (wrapper && !wrapper.contains(target)) {
-        if (isOpen || inputFocused) {
-          setIsOpen(false);
-          setInputFocused(false);
-          setInputValue('');
-        }
+      const isInsideWrapper = (target: EventTarget | null): target is Node =>
+        target instanceof Node && wrapper.contains(target);
+
+      // Prefer composedPath so clicks inside a shadow root are not treated as
+      // outside when event.target is retargeted to the shadow host.
+      const isInside =
+        isInsideWrapper(event.target) ||
+        (typeof event.composedPath === 'function' &&
+          event.composedPath().some(isInsideWrapper));
+
+      if (!isInside && (isOpen || inputFocused)) {
+        setIsOpen(false);
+        setInputFocused(false);
+        setInputValue('');
       }
     };
 
@@ -693,6 +700,8 @@ export const FilterableMultiSelect = forwardRef(function FilterableMultiSelect<
     onInputValueChange,
     stateReducer,
     isItemDisabled,
+    // Prefer a consumer-provided environment from downshiftProps when present.
+    environment: downshiftProps?.environment ?? getDownshiftEnvironment(),
   });
   function stateReducer(state, actionAndChanges) {
     const { type, props, changes } = actionAndChanges;
@@ -813,6 +822,7 @@ export const FilterableMultiSelect = forwardRef(function FilterableMultiSelect<
         }
       }
     },
+    environment: getDownshiftEnvironment(),
     ...downshiftProps,
   });
 

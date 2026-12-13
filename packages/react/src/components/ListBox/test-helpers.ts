@@ -175,3 +175,25 @@ export const cognateItems = [
  * More context here: https://github.com/floating-ui/react-popper/issues/368#issuecomment-1340413010
  */
 export const waitForPosition = () => act(async () => {});
+
+/**
+ * Creates an open shadow root and a container node to render into. Used to
+ * verify Downshift-based listbox components still select items when
+ * `event.target` is retargeted to the shadow host.
+ */
+export const createShadowRootRenderTarget = () => {
+  const shadowHost = document.createElement('div');
+  document.body.appendChild(shadowHost);
+  const shadowRoot = shadowHost.attachShadow({ mode: 'open' });
+  const shadowContainer = document.createElement('div');
+  shadowRoot.appendChild(shadowContainer);
+
+  return {
+    shadowHost,
+    shadowRoot,
+    shadowContainer,
+    cleanup() {
+      shadowHost.remove();
+    },
+  };
+};

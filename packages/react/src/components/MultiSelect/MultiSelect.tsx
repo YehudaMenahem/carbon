@@ -47,6 +47,7 @@ import { mergeRefs } from '../../tools/mergeRefs';
 import { deprecate } from '../../prop-types/deprecate';
 import { keys, match } from '../../internal/keyboard';
 import { usePrefix } from '../../internal/usePrefix';
+import { getDownshiftEnvironment } from '../../internal/getDownshiftEnvironment';
 import { FormContext } from '../FluidForm';
 import { ListBoxProps } from '../ListBox/ListBox';
 import Checkbox from '../Checkbox';
@@ -465,6 +466,7 @@ export const MultiSelect = React.forwardRef(
       selectedItem: controlledSelectedItems as ItemType,
       items: sortedItems,
       isItemDisabled,
+      environment: getDownshiftEnvironment(),
       ...downshiftProps,
     };
 

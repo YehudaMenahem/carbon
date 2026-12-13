@@ -14,7 +14,7 @@ import {
   jest,
 } from '@jest/globals';
 import React, { createRef, type ComponentProps } from 'react';
-import { render, screen, act, fireEvent } from '@testing-library/react';
+import { render, screen, act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   assertMenuOpen,
@@ -23,6 +23,7 @@ import {
   generateItems,
   generateGenericItem,
   waitForPosition,
+  createShadowRootRenderTarget,
 } from '../../ListBox/test-helpers';
 import Dropdown from '..';
 import DropdownSkeleton from '../Dropdown.Skeleton';
@@ -853,5 +854,31 @@ describe('Validation message ids', () => {
     expect(button).toHaveAttribute('disabled', '');
     expect(button.disabled).toBe(true);
     expect(button).not.toHaveAttribute('aria-readonly');
+  });
+
+  it('should select an item when rendered inside a shadow root', async () => {
+    const { shadowContainer, cleanup } = createShadowRootRenderTarget();
+    const onChange = jest.fn();
+    const items = generateItems(3, generateGenericItem);
+
+    const view = render(
+      <Dropdown
+        id="shadow-dropdown"
+        items={items}
+        label="Choose an option"
+        titleText="Shadow dropdown"
+        onChange={onChange}
+      />,
+      { container: shadowContainer }
+    );
+
+    await waitForPosition();
+    const scoped = within(view.container as HTMLElement);
+    await userEvent.click(scoped.getByRole('combobox'));
+    await userEvent.click(scoped.getByText(items[1].label));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ selectedItem: items[1] });
+    cleanup();
   });
 });
