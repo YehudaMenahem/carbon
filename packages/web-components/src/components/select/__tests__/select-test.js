@@ -441,4 +441,107 @@ describe('cds-select', () => {
     expect(select.disabled).to.be.true;
     expect(select.getAttribute('aria-readonly')).to.be.null;
   });
+
+  it('should keep its option when readOnly, whatever changes it', async () => {
+    const el = await fixture(html`
+      <cds-select readonly label-text="Select label" value="option-2">
+        <cds-select-item value="option-1">Option 1</cds-select-item>
+        <cds-select-item value="option-2">Option 2</cds-select-item>
+        <cds-select-item value="option-3">Option 3</cds-select-item>
+      </cds-select>
+    `);
+    await el.updateComplete;
+
+    const select = el.shadowRoot.querySelector('select');
+    let selectedEventCount = 0;
+    el.addEventListener('cds-select-selected', () => {
+      selectedEventCount += 1;
+    });
+
+    expect(select).to.have.attribute('aria-readonly', 'true');
+    expect(select.value).to.equal('option-2');
+
+    // A change with no focus, key or press first, as autofill makes
+    select.value = 'option-1';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(select.value).to.equal('option-2');
+    expect(el.value).to.equal('option-2');
+
+    // Keys that open the list or type-ahead to another option
+    ['ArrowDown', 'ArrowUp', ' ', 'Enter', 'o'].forEach((key) => {
+      const keyEvent = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      select.dispatchEvent(keyEvent);
+      expect(keyEvent.defaultPrevented).to.be.true;
+    });
+
+    // Tab must still move focus
+    const tabEvent = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      bubbles: true,
+      cancelable: true,
+    });
+    select.dispatchEvent(tabEvent);
+    expect(tabEvent.defaultPrevented).to.be.false;
+
+    // A key that changes the option, as type-ahead does
+    select.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'o',
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    select.value = 'option-3';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(select.value).to.equal('option-2');
+    expect(el.value).to.equal('option-2');
+    expect(selectedEventCount).to.equal(0);
+
+    // Mouse down focuses without leaving a change behind
+    const mouseEvent = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    select.dispatchEvent(mouseEvent);
+    expect(mouseEvent.defaultPrevented).to.be.true;
+    select.value = 'option-1';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(select.value).to.equal('option-2');
+    expect(selectedEventCount).to.equal(0);
+  });
+
+  it('should keep the option it has when it becomes readOnly', async () => {
+    const el = await fixture(html`
+      <cds-select label-text="Select label" value="option-1">
+        <cds-select-item value="option-1">Option 1</cds-select-item>
+        <cds-select-item value="option-2">Option 2</cds-select-item>
+        <cds-select-item value="option-3">Option 3</cds-select-item>
+      </cds-select>
+    `);
+    await el.updateComplete;
+
+    const select = el.shadowRoot.querySelector('select');
+    select.value = 'option-3';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.value).to.equal('option-3');
+
+    el.readonly = true;
+    await el.updateComplete;
+
+    // Focused, then changed with no key or press, as voice control can
+    select.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
+    select.value = 'option-2';
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(select.value).to.equal('option-3');
+    expect(el.value).to.equal('option-3');
+  });
 });

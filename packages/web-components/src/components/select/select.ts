@@ -92,13 +92,99 @@ class CDSSelect extends FormMixin(LitElement) {
   isFluid = false;
 
   /**
+   * The option index a read-only select had before focus, a key or a press
+   * could change it.
+   */
+  private _readOnlySelectedIndex: number | null = null;
+
+  /**
+   * Records the current option so a later change can be undone while read-only.
+   */
+  private _recordReadOnlySelection(
+    select: HTMLSelectElement = this._selectNode
+  ) {
+    if (select) {
+      this._readOnlySelectedIndex = select.selectedIndex;
+    }
+  }
+
+  /**
+   * The option a form reset selects: the default one, or else the first enabled.
+   */
+  private _resetIndex(select: HTMLSelectElement) {
+    const options = Array.from(select.options);
+    const index = options.findIndex((option) => option.defaultSelected);
+    return index === -1
+      ? options.findIndex((option) => !option.disabled)
+      : index;
+  }
+
+  /**
+   * Handles `mousedown` on the native `<select>` so a read-only select takes
+   * focus without opening.
+   */
+  private _handleMouseDown(event: MouseEvent) {
+    if (!this.readonly || this.disabled) {
+      return;
+    }
+    const select = event.currentTarget as HTMLSelectElement;
+    this._recordReadOnlySelection(select);
+    // NOTE: does not prevent click
+    event.preventDefault();
+    // focus on the element as per readonly input behavior
+    select.focus();
+  }
+
+  /**
+   * Handles `keydown` on the native `<select>` so a read-only select does not
+   * open or type-ahead to another option. Tab still moves focus.
+   */
+  private _handleKeyDown(event: KeyboardEvent) {
+    if (!this.readonly || this.disabled) {
+      return;
+    }
+    this._recordReadOnlySelection(event.currentTarget as HTMLSelectElement);
+    const selectAccessKeys = ['ArrowDown', 'ArrowUp', ' ', 'Enter'];
+    const isTypeAhead =
+      event.key.length === 1 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey;
+    if (selectAccessKeys.includes(event.key) || isTypeAhead) {
+      event.preventDefault();
+    }
+  }
+
+  /**
+   * Handles `focus` on the native `<select>` so a later change can restore the
+   * option the select had when it became focused.
+   */
+  private _handleFocus(event: FocusEvent) {
+    if (!this.readonly || this.disabled) {
+      return;
+    }
+    this._recordReadOnlySelection(event.currentTarget as HTMLSelectElement);
+  }
+
+  /**
    * Handles `oninput` event on the `<input>`.
    *
    * @param event The event.
    * @param event.target The event target.
    */
   private _handleInput({ target }: Event) {
-    const { value } = target as HTMLSelectElement;
+    const select = target as HTMLSelectElement;
+    if (this.readonly && !this.disabled) {
+      if (this._readOnlySelectedIndex != null) {
+        select.selectedIndex = this._readOnlySelectedIndex;
+      } else if (this.value) {
+        select.value = this.value;
+      } else {
+        select.selectedIndex = this._resetIndex(select);
+      }
+      return;
+    }
+    const { value } = select;
     this.value = value;
     const { eventSelect } = this.constructor as typeof CDSSelect;
     this.dispatchEvent(
@@ -440,7 +526,10 @@ class CDSSelect extends FormMixin(LitElement) {
       warnText,
       value,
       _placeholderItemValue: placeholderItemValue,
+      _handleFocus: handleFocus,
       _handleInput: handleInput,
+      _handleKeyDown: handleKeyDown,
+      _handleMouseDown: handleMouseDown,
       _handleAILabelSlotChange: handleAILabelSlotChange,
     } = this;
 
@@ -503,6 +592,9 @@ class CDSSelect extends FormMixin(LitElement) {
         aria-readonly="${ifDefined(readonly && !disabled ? 'true' : undefined)}"
         aria-invalid="${String(normalizedProps.invalid)}"
         aria-describedby="${ifDefined(describedBy)}"
+        @focus="${handleFocus}"
+        @mousedown="${handleMouseDown}"
+        @keydown="${handleKeyDown}"
         @input="${handleInput}">
         ${!placeholder || value
           ? undefined
