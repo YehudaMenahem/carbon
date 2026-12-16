@@ -484,11 +484,22 @@ const Menu = forwardRef<HTMLUListElement, MenuProps>(function Menu(
     </MenuContext.Provider>
   );
 
+  // Root menus portal when open. When there is no portal target (for example
+  // during SSR, where `canUseDOM` is false), still omit a closed menu so the
+  // server HTML matches the client, which returns `null` when closed.
+  if (!isRoot) {
+    return rendered;
+  }
+
+  if (!open) {
+    return null;
+  }
+
   if (!target) {
     return rendered;
   }
 
-  return isRoot ? (open && createPortal(rendered, target)) || null : rendered;
+  return createPortal(rendered, target);
 });
 
 Menu.propTypes = {

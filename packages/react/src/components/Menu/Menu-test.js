@@ -17,7 +17,12 @@ import {
   waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
 import { waitForPosition } from '../ListBox/test-helpers';
+import { ComboButton } from '../ComboButton';
+import { MenuButton } from '../MenuButton';
+import { OverflowMenu } from '../OverflowMenu/next';
 
 function DynamicMenu() {
   const [items, setItems] = useState([1, 2, 3, 4, 5]);
@@ -106,6 +111,98 @@ describe('Menu', () => {
       render(<Menu open />);
 
       expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('should not render a closed root menu', () => {
+      const { container } = render(
+        <Menu label="Actions">
+          <MenuItem label="Item" />
+        </Menu>
+      );
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(container.querySelector('[role="menu"]')).toBeNull();
+    });
+
+    it('should not render a closed root menu when the portal target is unavailable', () => {
+      // Mirrors SSR, where `canUseDOM` is false and the default target is falsy.
+      const { container } = render(
+        <Menu label="Actions" target={null}>
+          <MenuItem label="Item" />
+        </Menu>
+      );
+
+      expect(container.querySelector('[role="menu"]')).toBeNull();
+    });
+
+    it('should hydrate closed menus without a hydration mismatch', async () => {
+      function ClosedMenus() {
+        return (
+          <div>
+            <Menu label="Actions">
+              <MenuItem label="Item" />
+            </Menu>
+            <ComboButton label="Primary">
+              <MenuItem label="Item" />
+            </ComboButton>
+            <MenuButton label="Actions">
+              <MenuItem label="Item" />
+            </MenuButton>
+            <OverflowMenu aria-label="Overflow" label="Overflow">
+              <MenuItem label="Item" />
+            </OverflowMenu>
+          </div>
+        );
+      }
+
+      // Simulate the SSR path (no portal target) then hydrate with the client
+      // default (document.body). Both must omit a closed menu.
+      const serverHtml = renderToString(
+        <div>
+          <Menu label="Actions" target={null}>
+            <MenuItem label="Item" />
+          </Menu>
+          <ComboButton label="Primary">
+            <MenuItem label="Item" />
+          </ComboButton>
+          <MenuButton label="Actions">
+            <MenuItem label="Item" />
+          </MenuButton>
+          <OverflowMenu aria-label="Overflow" label="Overflow">
+            <MenuItem label="Item" />
+          </OverflowMenu>
+        </div>
+      );
+
+      expect(serverHtml).not.toContain('role="menu"');
+
+      const container = document.createElement('div');
+      container.innerHTML = serverHtml;
+      document.body.appendChild(container);
+
+      const errors = [];
+      const spy = jest.spyOn(console, 'error').mockImplementation((...args) => {
+        errors.push(args.map(String).join(' '));
+      });
+
+      try {
+        await act(async () => {
+          hydrateRoot(container, <ClosedMenus />);
+        });
+
+        expect(
+          errors.some(
+            (message) =>
+              message.includes('Hydration') ||
+              message.includes('hydrated') ||
+              message.includes('did not match')
+          )
+        ).toBe(false);
+        expect(container.querySelector('[role="menu"]')).toBeNull();
+      } finally {
+        spy.mockRestore();
+        document.body.removeChild(container);
+      }
     });
 
     it('should change size based on size prop', () => {
