@@ -86,11 +86,14 @@ const CardComponent = forwardRef<HTMLDivElement, CardProps>(
     );
 
     // Handle keyboard interaction for clickable cards (not needed for native <a>).
+    // Only activate when the card itself is the event target so Enter/Space on
+    // nested controls (header actions, overflow menu, etc.) are not stolen.
     const handleKeyDown = useCallback(
       (event: React.KeyboardEvent) => {
         if (
           clickable &&
           !disabled &&
+          event.target === event.currentTarget &&
           (event.key === 'Enter' || event.key === ' ')
         ) {
           event.preventDefault();

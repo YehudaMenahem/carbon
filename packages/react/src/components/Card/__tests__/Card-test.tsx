@@ -12,7 +12,7 @@ import React, {
   type ComponentPropsWithoutRef,
   type RefCallback,
 } from 'react';
-import { render, screen } from '@testing-library/react';
+import { createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   Card,
@@ -103,6 +103,45 @@ describe('Card', () => {
     await user.keyboard(' ');
 
     expect(handleClick).toHaveBeenCalledTimes(1);
+  });
+
+  // Regression: #24510 — clickable Card must not steal Enter/Space from nested controls.
+  it('does not trigger onClick or preventDefault for Enter on an inner control', () => {
+    const handleClick = jest.fn();
+
+    render(
+      <Card clickable onClick={handleClick} aria-label="Clickable card">
+        <CardBody>
+          <button type="button">Inner action</button>
+        </CardBody>
+      </Card>
+    );
+
+    const innerButton = screen.getByRole('button', { name: 'Inner action' });
+    const enterEvent = createEvent.keyDown(innerButton, { key: 'Enter' });
+    fireEvent(innerButton, enterEvent);
+
+    expect(enterEvent.defaultPrevented).toBe(false);
+    expect(handleClick).not.toHaveBeenCalled();
+  });
+
+  it('does not trigger onClick or preventDefault for Space on an inner control', () => {
+    const handleClick = jest.fn();
+
+    render(
+      <Card clickable onClick={handleClick} aria-label="Clickable card">
+        <CardBody>
+          <button type="button">Inner action</button>
+        </CardBody>
+      </Card>
+    );
+
+    const innerButton = screen.getByRole('button', { name: 'Inner action' });
+    const spaceEvent = createEvent.keyDown(innerButton, { key: ' ' });
+    fireEvent(innerButton, spaceEvent);
+
+    expect(spaceEvent.defaultPrevented).toBe(false);
+    expect(handleClick).not.toHaveBeenCalled();
   });
 
   it('does not handle clicks when disabled', async () => {
