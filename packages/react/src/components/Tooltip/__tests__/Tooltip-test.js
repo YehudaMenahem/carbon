@@ -5,7 +5,7 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { Tooltip } from '../';
 import userEvent from '@testing-library/user-event';
@@ -69,6 +69,58 @@ describe('Tooltip', () => {
 
     await userEvent.click(screen.getByRole('button'));
     expect(onFocus).toHaveBeenCalled();
+  });
+
+  // Safari / macOS Firefox often do not focus a clicked button, so mousedown
+  // can set focusByMouse without a matching blur. Keyboard focus after that
+  // press must still open the tooltip.
+  it('should open on keyboard focus after a mouse press that did not focus the trigger', async () => {
+    const user = userEvent.setup();
+    const addEventListenerSpy = jest.spyOn(document, 'addEventListener');
+    render(
+      <>
+        <button type="button">before</button>
+        <Tooltip label="Close">
+          <button type="button">X</button>
+        </Tooltip>
+      </>
+    );
+
+    const trigger = screen.getByText('X');
+
+    fireEvent.mouseDown(trigger);
+    // Wait for drag-stop listeners registered after isDragging becomes true.
+    await waitFor(() => {
+      expect(addEventListenerSpy).toHaveBeenCalledWith(
+        'mouseup',
+        expect.any(Function)
+      );
+    });
+    fireEvent.mouseUp(document);
+    addEventListenerSpy.mockRestore();
+
+    await user.tab();
+    await user.tab();
+
+    expect(screen.getByRole('tooltip')).toHaveAttribute('aria-hidden', 'false');
+  });
+
+  it('should not open on focus from a mouse press', () => {
+    render(
+      <Tooltip label="Close">
+        <button type="button">X</button>
+      </Tooltip>
+    );
+
+    const trigger = screen.getByText('X');
+
+    fireEvent.mouseDown(trigger);
+    fireEvent.focus(trigger);
+
+    expect(screen.getByRole('tooltip', { hidden: true })).toHaveAttribute(
+      'aria-hidden',
+      'true'
+    );
   });
 
   it('should call onBlur', async () => {

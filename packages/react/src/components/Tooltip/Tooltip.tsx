@@ -255,6 +255,11 @@ const Tooltip: TooltipComponent = React.forwardRef(
 
     const onDragStop = useCallback(() => {
       setIsDragging(false);
+      // Clear after the press ends. Mouse-driven focus lands on mousedown, so
+      // this still suppresses opening for that focus. Safari (and macOS Firefox)
+      // often do not focus a clicked button, so without this clear the flag
+      // sticks until a later blur and the next keyboard focus is ignored.
+      setFocusByMouse(false);
       // Close the tooltip, unless the mouse pointer is within the bounds of the
       // trigger.
       if (!isPointerIntersecting) {
