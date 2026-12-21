@@ -74,6 +74,12 @@
   @include emit-layout-tokens();
   @extend .#{$prefix}--overflow-menu-options;
 
+  // Keep long menus inside the viewport so items remain reachable.
+  // Floating menu positioning may tighten max-block-size to the space
+  // available from the trigger (same idea as Floating UI availableHeight).
+  max-block-size: calc(100vh - #{$spacing-03} * 2);
+  overflow-y: auto;
+
   &::after {
     position: absolute;
     display: block;

@@ -231,6 +231,38 @@ describe('cds-overflow-menu', () => {
     expect(menuBody.open).to.be.false;
   });
 
+  it('should keep a long menu body inside the viewport and scroll its items', async () => {
+    const items = Array.from(
+      { length: 40 },
+      (_, index) =>
+        html`<cds-overflow-menu-item>Item ${index + 1}</cds-overflow-menu-item>`
+    );
+    const el = await fixture(html`
+      <cds-overflow-menu>
+        <span slot="tooltip-content">Options</span>
+        <cds-overflow-menu-body> ${items} </cds-overflow-menu-body>
+      </cds-overflow-menu>
+    `);
+    const menuBody = el.querySelector('cds-overflow-menu-body');
+
+    el.open = true;
+    menuBody.open = true;
+    await el.updateComplete;
+    await menuBody.updateComplete;
+
+    const styles = getComputedStyle(menuBody);
+    const menuRect = menuBody.getBoundingClientRect();
+    const edgeSpacing = 8;
+
+    expect(styles.overflowY).to.equal('auto');
+    expect(menuBody.style.maxBlockSize).to.match(/^\d+(\.\d+)?px$/);
+    expect(parseFloat(menuBody.style.maxBlockSize)).to.be.at.most(
+      window.innerHeight - edgeSpacing
+    );
+    expect(menuRect.bottom).to.be.at.most(window.innerHeight);
+    expect(menuBody.scrollHeight).to.be.greaterThan(menuBody.clientHeight);
+  });
+
   it('should keep menu open when non-closing keys are pressed on a menu item', async () => {
     const el = await fixture(basicOverflowMenu);
     const menuBody = el.querySelector('cds-overflow-menu-body');

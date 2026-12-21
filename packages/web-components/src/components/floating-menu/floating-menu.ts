@@ -137,18 +137,59 @@ abstract class CDSFloatingMenu extends HostListenerMixin(
   private _hObserveResizeContainer: Handle | null = null;
 
   /**
+   * Distance to keep from the viewport edges, matching Menu spacing.
+   */
+  private static readonly viewportEdgeSpacing = 8;
+
+  /**
    * The `ResizeObserver` instance for observing element resizes for re-positioning floating menu position.
    */
   // TODO: Wait for `.d.ts` update to support `ResizeObserver`
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- https://github.com/carbon-design-system/carbon/issues/20452
   // @ts-ignore
   private _resizeObserver = new ResizeObserver(() => {
-    const { container, open, parent, position } = this;
+    const { container, open, parent } = this;
     if (container && open && parent) {
-      const { top } = position;
+      this._syncViewportMaxBlockSize();
+      const { top } = this.position;
       this.style.top = `${top}px`;
     }
   });
+
+  /**
+   * Caps the menu's block size to the space available from the trigger so a
+   * long menu stays inside the viewport and can scroll, matching Floating UI
+   * `availableHeight` used by Dropdown/MultiSelect.
+   */
+  private _syncViewportMaxBlockSize() {
+    if (!this.open || !this.parent?.triggerPosition) {
+      this.style.removeProperty('max-block-size');
+      return;
+    }
+
+    const edgeSpacing = (this.constructor as typeof CDSFloatingMenu)
+      .viewportEdgeSpacing;
+    const viewportHeight = globalThis.innerHeight;
+    const { top: refTop = 0, bottom: refBottom = 0 } =
+      this.parent.triggerPosition;
+
+    let availableHeight: number;
+    switch (this.direction) {
+      case FLOATING_MENU_DIRECTION.TOP:
+        availableHeight = refTop - edgeSpacing;
+        break;
+      case FLOATING_MENU_DIRECTION.BOTTOM:
+        availableHeight = viewportHeight - refBottom - edgeSpacing;
+        break;
+      case FLOATING_MENU_DIRECTION.LEFT:
+      case FLOATING_MENU_DIRECTION.RIGHT:
+      default:
+        availableHeight = viewportHeight - edgeSpacing * 2;
+        break;
+    }
+
+    this.style.maxBlockSize = `${Math.max(availableHeight, 0)}px`;
+  }
 
   @HostListener('focusout')
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment -- https://github.com/carbon-design-system/carbon/issues/20452
@@ -372,6 +413,8 @@ abstract class CDSFloatingMenu extends HostListenerMixin(
         this.parent = this.parentElement as CDSFloatingMenuTrigger;
         container.appendChild(this);
       }
+      // Cap height before measuring so TOP placement uses the constrained size.
+      this._syncViewportMaxBlockSize();
       // Note: `this.position` cannot be referenced until `this.parent` is set
       const { start, top } = this.position;
       this.style.left = `${start}px`;
@@ -397,6 +440,8 @@ abstract class CDSFloatingMenu extends HostListenerMixin(
             parentElement
           );
         }
+      } else {
+        this._syncViewportMaxBlockSize();
       }
     }
   }
