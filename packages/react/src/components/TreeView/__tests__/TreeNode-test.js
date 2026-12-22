@@ -218,6 +218,38 @@ describe('TreeNode - handleClick', () => {
     );
     expect(screen.getByTestId('linked-node')).toHaveAttribute('href', '/test');
   });
+
+  it('should not set aria-expanded on leaf link nodes', () => {
+    render(
+      <TreeNode
+        id="node-1"
+        label="Link Leaf"
+        href="/test"
+        selected={[]}
+        data-testid="leaf-link-node"
+      />
+    );
+    expect(screen.getByTestId('leaf-link-node')).not.toHaveAttribute(
+      'aria-expanded'
+    );
+  });
+
+  it('should set aria-expanded on parent link nodes', () => {
+    render(
+      <TreeNode
+        id="parent-node"
+        label="Parent Link"
+        href="/test"
+        selected={[]}
+        data-testid="parent-link-node">
+        <TreeNode id="child1" label="Child Node 1" disabled={false} />
+      </TreeNode>
+    );
+    expect(screen.getByTestId('parent-link-node')).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+  });
 });
 
 it('should support specifying the href for parent nodes', () => {
