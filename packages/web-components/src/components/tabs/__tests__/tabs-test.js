@@ -360,6 +360,207 @@ describe('cds-tabs', () => {
     expect(tabLink(tabs[1]).getAttribute('tabindex')).to.equal('-1');
   });
 
+  it('should move from the focused tab after value changes while not focused in manual mode', async () => {
+    const el = await fixture(html`
+      <cds-tabs selection-mode="manual">
+        <cds-tab value="one">One</cds-tab>
+        <cds-tab value="two">Two</cds-tab>
+        <cds-tab value="three">Three</cds-tab>
+        <cds-tab value="four">Four</cds-tab>
+      </cds-tabs>
+    `);
+
+    await el.updateComplete;
+    const tabs = el.querySelectorAll('cds-tab');
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    // Change selection while the tab list is not focused.
+    el.value = 'three';
+    await el.updateComplete;
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    expect(tabs[2].hasAttribute('selected')).to.be.true;
+    expect(tabLink(tabs[2]).getAttribute('tabindex')).to.equal('0');
+
+    tabLink(tabs[2]).focus();
+    await Promise.resolve();
+    expect(document.activeElement).to.equal(tabs[2]);
+
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    expect(document.activeElement).to.equal(tabs[3]);
+    expect(tabs[2].hasAttribute('selected')).to.be.true;
+    expect(tabs[3].hasAttribute('selected')).to.be.false;
+  });
+
+  it('should activate the focused tab with Enter after value changes while not focused in manual mode', async () => {
+    const el = await fixture(html`
+      <cds-tabs selection-mode="manual">
+        <cds-tab value="one">One</cds-tab>
+        <cds-tab value="two">Two</cds-tab>
+        <cds-tab value="three">Three</cds-tab>
+        <cds-tab value="four">Four</cds-tab>
+      </cds-tabs>
+    `);
+
+    await el.updateComplete;
+    const tabs = el.querySelectorAll('cds-tab');
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    el.value = 'three';
+    await el.updateComplete;
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    tabLink(tabs[2]).focus();
+    await Promise.resolve();
+
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    expect(tabs[2].hasAttribute('selected')).to.be.true;
+    expect(el.value).to.equal('three');
+    expect(tabs[0].hasAttribute('selected')).to.be.false;
+  });
+
+  it('should move from the focused tab after focus leaves and returns in manual mode', async () => {
+    const before = document.createElement('button');
+    before.textContent = 'Before';
+    document.body.appendChild(before);
+
+    try {
+      const el = await fixture(html`
+        <cds-tabs selection-mode="manual">
+          <cds-tab value="one">One</cds-tab>
+          <cds-tab value="two">Two</cds-tab>
+          <cds-tab value="three">Three</cds-tab>
+          <cds-tab value="four">Four</cds-tab>
+        </cds-tabs>
+      `);
+
+      await el.updateComplete;
+      const tabs = el.querySelectorAll('cds-tab');
+      await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+      await Promise.resolve();
+
+      tabLink(tabs[0]).focus();
+      await Promise.resolve();
+      await sendKeys({ press: 'ArrowRight' });
+      await sendKeys({ press: 'ArrowRight' });
+      await el.updateComplete;
+      await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+      await Promise.resolve();
+
+      expect(document.activeElement).to.equal(tabs[2]);
+      expect(tabs[0].hasAttribute('selected')).to.be.true;
+      expect(tabs[2].hasAttribute('highlighted')).to.be.true;
+
+      // Leave the tab list, then return. Focus lands on the selected tab.
+      before.focus();
+      await Promise.resolve();
+      tabLink(tabs[0]).focus();
+      await Promise.resolve();
+      expect(document.activeElement).to.equal(tabs[0]);
+
+      await sendKeys({ press: 'ArrowRight' });
+      await el.updateComplete;
+      await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+      await Promise.resolve();
+
+      expect(document.activeElement).to.equal(tabs[1]);
+      expect(tabs[0].hasAttribute('selected')).to.be.true;
+    } finally {
+      before.remove();
+    }
+  });
+
+  it('should activate the focused tab with Enter after focus leaves and returns in manual mode', async () => {
+    const before = document.createElement('button');
+    before.textContent = 'Before';
+    document.body.appendChild(before);
+
+    try {
+      const el = await fixture(html`
+        <cds-tabs selection-mode="manual">
+          <cds-tab value="one">One</cds-tab>
+          <cds-tab value="two">Two</cds-tab>
+          <cds-tab value="three">Three</cds-tab>
+          <cds-tab value="four">Four</cds-tab>
+        </cds-tabs>
+      `);
+
+      await el.updateComplete;
+      const tabs = el.querySelectorAll('cds-tab');
+      await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+      await Promise.resolve();
+
+      tabLink(tabs[0]).focus();
+      await Promise.resolve();
+      await sendKeys({ press: 'ArrowRight' });
+      await sendKeys({ press: 'ArrowRight' });
+      await el.updateComplete;
+      await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+      await Promise.resolve();
+
+      before.focus();
+      await Promise.resolve();
+      tabLink(tabs[0]).focus();
+      await Promise.resolve();
+
+      await sendKeys({ press: 'Enter' });
+      await el.updateComplete;
+      await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+      await Promise.resolve();
+
+      expect(tabs[0].hasAttribute('selected')).to.be.true;
+      expect(el.value).to.equal('one');
+      expect(tabs[2].hasAttribute('selected')).to.be.false;
+    } finally {
+      before.remove();
+    }
+  });
+
+  it('should move from the focused tab after selectedIndex changes while not focused in manual mode', async () => {
+    const el = await fixture(html`
+      <cds-tabs selection-mode="manual">
+        <cds-tab value="one">One</cds-tab>
+        <cds-tab value="two">Two</cds-tab>
+        <cds-tab value="three">Three</cds-tab>
+        <cds-tab value="four">Four</cds-tab>
+      </cds-tabs>
+    `);
+
+    await el.updateComplete;
+    const tabs = el.querySelectorAll('cds-tab');
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    el.selectedIndex = 2;
+    await el.updateComplete;
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    expect(tabs[2].hasAttribute('selected')).to.be.true;
+
+    tabLink(tabs[2]).focus();
+    await Promise.resolve();
+
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    await Promise.all(Array.from(tabs, (tab) => tab.updateComplete));
+    await Promise.resolve();
+
+    expect(document.activeElement).to.equal(tabs[3]);
+  });
+
   it('should set role="presentation" on cds-tab host and role="tab" on inner <a>', async () => {
     const el = await fixture(html`
       <cds-tabs>

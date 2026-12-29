@@ -119,24 +119,23 @@ export default class CDSTabs extends HostListenerMixin(CDSContentSwitcher) {
    * Navigates through tabs.
    *
    * @param direction `-1` to navigate backward, `1` to navigate forward.
-   * @param [options] The options.
-   * @param [options.immediate]
-   *   Defaults to `true`
-   *   `true` to make it "immediate selection change" mode, which does:
-   *
-   *   Starts with the selected item
-   *   Going prev/next item immediately changes the selection
+   * @param [event] The keyboard event that triggered navigation.
+   *   Used in manual mode to start from the focused tab; `highlighted` can be
+   *   stale after a programmatic selection change or after focus leaves and returns.
    */
-  protected _navigate(direction: number) {
+  protected _navigate(direction: number, event?: KeyboardEvent) {
     const immediate = this.selectionMode === 'automatic';
     const { selectorItemHighlighted, selectorItemSelected } = this
       .constructor as typeof CDSTabs;
-    const nextItem = this._getNextItem(
-      this.querySelector(
-        immediate ? selectorItemSelected : selectorItemHighlighted
-      ) as CDSTab,
-      direction
-    );
+    // In automatic mode, move from the selected tab. In manual mode, prefer the
+    // tab that has focus (`event.target`); fall back to `highlighted` when focus
+    // isn't on a tab.
+    const currentItem = immediate
+      ? (this.querySelector(selectorItemSelected) as CDSTab)
+      : ((event
+          ? (this._getCurrentItem(event.target as HTMLElement) as CDSTab)
+          : null) ?? (this.querySelector(selectorItemHighlighted) as CDSTab));
+    const nextItem = this._getNextItem(currentItem, direction);
     if (!nextItem) {
       return;
     }
@@ -245,15 +244,16 @@ export default class CDSTabs extends HostListenerMixin(CDSContentSwitcher) {
             ? VERTICAL_NAVIGATION_DIRECTION[key]
             : NAVIGATION_DIRECTION[key];
           if (direction) {
-            this._navigate(direction);
+            this._navigate(direction, event);
           }
         }
         break;
       case TABS_KEYBOARD_ACTION.ACTIVATING:
         {
-          const focusedTab: CDSTab | null = this.querySelector(
-            `${prefix}-tab[highlighted]`
-          );
+          // Prefer the focused tab over `highlighted`, which can be stale.
+          const focusedTab =
+            (this._getCurrentItem(event.target as HTMLElement) as CDSTab) ??
+            this.querySelector(`${prefix}-tab[highlighted]`);
           if (focusedTab) {
             this._handleUserInitiatedSelectItem(
               focusedTab as CDSTab,
